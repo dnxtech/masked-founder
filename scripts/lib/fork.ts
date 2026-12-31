@@ -2,16 +2,32 @@
 import { spawn } from "node:child_process";
 import { homedir } from "node:os";
 import { existsSync } from "node:fs";
+import { createServer } from "node:net";
 import {
-  createPublicClient, createTestClient, createWalletClient, http, type Abi, type Address, type Hex,
+  createPublicClient, createTestClient, createWalletClient, http,
+  type Abi, type Address, type Hex, type PublicClient, type Transport, type WalletClient,
 } from "viem";
-import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { generatePrivateKey, privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
 import { artifact, link } from "./artifacts.ts";
+import { CURVE_PORTAL } from "../../lib/flap.ts";
 
 export const FORK_SOURCE = process.env.FORK_RPC_URL ?? "https://bsc-testnet-rpc.publicnode.com";
 
-export async function startFork(port: number) {
+/** A port nothing is listening on, so a run never talks to someone else's node by accident. */
+export function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const probe = createServer();
+    probe.once("error", reject);
+    probe.listen(0, "127.0.0.1", () => {
+      const { port } = probe.address() as { port: number };
+      probe.close(() => resolve(port));
+    });
+  });
+}
+
+export async function startFork() {
+  const port = await freePort();
   const local = `${homedir()}/.foundry/bin/anvil`;
   const anvil = spawn(existsSync(local) ? local : "anvil", [
     "--fork-url", FORK_SOURCE, "--port", String(port), "--chain-id", "97", "--silent",
@@ -25,6 +41,12 @@ export async function startFork(port: number) {
       await new Promise((r) => setTimeout(r, 200));
     }
   }
+  // The node must be the one just spawned, and it must be a fork: Flap's Portal has to be there.
+  if (anvil.exitCode !== null || !(await publicClient.getCode({ address: CURVE_PORTAL }))) {
+    anvil.kill();
+    throw new Error("anvil is not running as a fork of BSC testnet");
+  }
+  process.once("exit", () => anvil.kill());
   return { url, publicClient, testClient, stop: () => { anvil.kill(); } };
 }
 
@@ -39,16 +61,20 @@ export async function throwaway(fork: Fork, ether = 10n) {
   return { privateKey, account, wallet };
 }
 
-export type Actor = Awaited<ReturnType<typeof throwaway>>;
+export interface Actor {
+  privateKey: Hex;
+  account: PrivateKeyAccount;
+  wallet: WalletClient<Transport, typeof bscTestnet, PrivateKeyAccount>;
+}
 
 export async function deploy(
-  fork: Fork, from: Actor, name: string, args: unknown[] = [],
+  chain: { publicClient: PublicClient }, from: Actor, name: string, args: unknown[] = [],
   options: { file?: string; libraries?: Record<string, Address> } = {},
 ): Promise<{ address: Address; abi: Abi; gasUsed: bigint }> {
   const { abi, bytecode, links } = artifact(name, options.file);
   const code: Hex = link(bytecode, links, options.libraries ?? {});
   const hash = await from.wallet.deployContract({ abi, bytecode: code, args });
-  const receipt = await fork.publicClient.waitForTransactionReceipt({ hash });
+  const receipt = await chain.publicClient.waitForTransactionReceipt({ hash });
   if (receipt.status !== "success" || !receipt.contractAddress) throw new Error(`deploying ${name} failed`);
   return { address: receipt.contractAddress, abi, gasUsed: receipt.gasUsed };
 }
