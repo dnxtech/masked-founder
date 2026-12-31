@@ -65,6 +65,7 @@ unset DEPLOYER_KEY
 ## Check it worked (reads only)
 
 - `docs/gates/live-proof.json` exists, with `"onPublicChain": true` and an explorer link to the raise.
+- `web/public/config.json` exists. With it, the page shows the raise from the public chain, read-only (no relayer).
 - Rebuild the founder list with the block range in that file; the root must equal the one in the file:
 
 ```bash
@@ -81,11 +82,11 @@ me the error text, not the key.
 
 ## Afterwards
 
-1. Commit `docs/gates/live-proof.json`.
+1. Commit `docs/gates/live-proof.json` and `web/public/config.json`, then push so the hosted page picks it up.
 2. In the README, change "Anything on a public chain: **not done**" to what was done, and keep "no launch".
 3. Fill the testnet line in the [submission draft](submission-draft.md).
 
-The raise stays open for a day. A stranger could back it in full with 2.6 tBNB, which would launch it; nothing of ours
+The raise stays open for 30 days, so it is still open while entries are judged. A stranger could back it in full with 2.6 tBNB, which would launch it; nothing of ours
 is at risk if they do.
 
 **Timing:** the deadline is 2027-01-15 23:59 UTC. Fund the wallet by 2027-01-12 to leave room for a retry.

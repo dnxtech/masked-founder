@@ -10,6 +10,7 @@ import { factoryAbi, launcherAbi, registryAbi } from "../../lib/protocol.ts";
 export interface Config {
   simulation?: boolean;
   rpcUrl: string;
+  /** Empty on a hosted copy with no relayer: the page then only shows what is on the chain. */
   relayerUrl: string;
   registry: Address;
   factory: Address;
@@ -22,7 +23,7 @@ export interface Config {
 
 export async function loadConfig(): Promise<Config | null> {
   for (const file of ["demo.json", "config.json"]) {
-    const response = await fetch(`/${file}`, { cache: "no-store" });
+    const response = await fetch(`${import.meta.env.BASE_URL}${file}`, { cache: "no-store" });
     // A dev server answers an unknown path with the page itself, so check the type too.
     if (response.ok && response.headers.get("content-type")?.includes("json")) return response.json();
   }

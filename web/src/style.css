@@ -65,6 +65,12 @@ header p {
   align-items: start;
 }
 
+.columns.solo {
+  display: block;
+  max-width: 40rem;
+  margin: 0 auto;
+}
+
 h2 {
   font-size: 0.8rem;
   text-transform: uppercase;
@@ -235,6 +241,29 @@ progress {
   margin: 0.5rem 0 0.75rem;
   font-size: 0.8rem;
   color: var(--muted);
+}
+
+.about {
+  max-width: 40rem;
+  margin: 0 auto;
+}
+
+.about video {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.about pre {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.75rem;
+  overflow-x: auto;
+}
+
+a {
+  color: var(--accent);
 }
 
 .good {

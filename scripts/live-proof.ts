@@ -90,6 +90,7 @@ for (const founder of founders) {
 }
 console.log("8 demo founder wallets funded");
 
+const fromBlock = await publicClient.getBlockNumber();
 const world = await seed(ctx, deployer, founders, 8, "demo founders: rebuild from TokenCreated logs");
 const contracts = { semaphore: world.semaphore, registry: world.registry, factory: world.factory };
 console.log("contracts", contracts);
@@ -101,7 +102,7 @@ const block = await publicClient.getBlock();
 const config: LaunchConfig = {
   name: "Second Act", symbol: "ACT2", meta: "bafkreig4y5nwb4izyilbbmiydumvkld446d4k7j4ohg3x3q2lfel3fo4yq",
   salt: mineSalt(POOL_PORTAL, POOL_TAX_TOKEN_IMPL, toHex(randomBytes(16))).salt,
-  targetRaise: PARAMS.minTarget, saleDuration: 86_400n, openBy: block.timestamp + 3600n,
+  targetRaise: PARAMS.minTarget, saleDuration: 30n * 86_400n, openBy: block.timestamp + 3600n,
   payout: privateKeyToAccount(generatePrivateKey()).address,
 };
 const view = { address: world.registry, abi: registryAbi } as const;
@@ -128,6 +129,17 @@ writeFileSync(record, `${JSON.stringify({
   demoFounders: founders.map((founder, i) => ({ address: founder.account.address, token: world.tokens[i] })),
   raise: { launcher: opened.launcher, tx: opened.hash, payout: config.payout },
   ...(send && { explorer: `https://testnet.bscscan.com/tx/${opened.hash}` }),
+}, null, 2)}\n`);
+
+// What the hosted page reads to show this raise. No relayer, so it is read-only.
+const site = new URL(send ? "../web/public/config.json" : "../cache/config-dry-run.json", import.meta.url);
+writeFileSync(site, `${JSON.stringify({
+  rpcUrl: FORK_SOURCE,
+  relayerUrl: "",
+  registry: world.registry,
+  factory: world.factory,
+  relayer: deployer.account.address,
+  fromBlock: fromBlock.toString(),
 }, null, 2)}\n`);
 
 const firstBuys = PARAMS.firstBuy * 8n;

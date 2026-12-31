@@ -7,10 +7,12 @@ import {
   identityFromSignature, identityMessage, launchMessage, launcherAbi, listProof, proveFounder, proveOwnership,
   registryAbi, toJson, type LaunchConfig,
 } from "../../lib/protocol.ts";
+import { About } from "./About.tsx";
 import { bnb, loadConfig, readState, reader, short, signer, type Config, type Raise, type State } from "./chain.ts";
 import "./style.css";
 
-const ZK = { wasm: "/zk/semaphore-16.wasm", zkey: "/zk/semaphore-16.zkey" };
+const BASE = import.meta.env.BASE_URL;
+const ZK = { wasm: `${BASE}zk/semaphore-16.wasm`, zkey: `${BASE}zk/semaphore-16.zkey` };
 const REASONS: Record<string, string> = {
   RecordInUse: "This founder record already has a live launch.",
   TooFewFounders: "Fewer than 8 founders are enrolled, so there is no crowd to hide in.",
@@ -39,13 +41,27 @@ function App() {
   if (config === undefined) return <main>Loading…</main>;
   if (config === null) {
     return (
-      <main>
-        <h1>Masked Founder</h1>
-        <p>Not configured. Run <code>npm run demo</code> for the simulation on a local fork.</p>
-      </main>
+      <>
+        <div className="banner">
+          Simulation only so far: nothing is deployed on a public chain. The app runs on a local fork of BSC testnet.
+        </div>
+        <main>
+          <Title />
+          <About />
+        </main>
+      </>
     );
   }
   return <Page config={config} />;
+}
+
+function Title() {
+  return (
+    <header>
+      <h1>Masked Founder</h1>
+      <p>Launch from a new wallet. Prove you have launched before. Nobody learns which launch.</p>
+    </header>
+  );
 }
 
 function Page({ config }: { config: Config }) {
@@ -62,25 +78,25 @@ function Page({ config }: { config: Config }) {
 
   return (
     <>
-      {config.simulation && (
-        <div className="banner">
-          SIMULATION: a local fork of BSC testnet. No real funds. The enrolled founders are our own throwaway test
-          wallets, not real projects.
-        </div>
-      )}
+      <div className="banner">
+        {config.simulation
+          ? "SIMULATION: a local fork of BSC testnet. No real funds. "
+          : "BSC testnet. No real funds. "}
+        The enrolled founders are our own throwaway test wallets, not real projects.
+      </div>
       <main>
-        <header>
-          <h1>Masked Founder</h1>
-          <p>Launch from a new wallet. Prove you have launched before. Nobody learns which launch.</p>
-        </header>
+        <Title />
         {error && <p className="error">{error}</p>}
+        {!state && !error && <p>Reading the chain…</p>}
         {state && (
-          <div className="columns">
-            <section className="private">
-              <h2>Your side <span>your secret stays in this browser</span></h2>
-              <Prove config={config} client={client} state={state} refresh={refresh} />
-              <Enrol config={config} client={client} state={state} refresh={refresh} />
-            </section>
+          <div className={config.relayerUrl ? "columns" : "columns solo"}>
+            {config.relayerUrl && (
+              <section className="private">
+                <h2>Your side <span>your secret stays in this browser</span></h2>
+                <Prove config={config} client={client} state={state} refresh={refresh} />
+                <Enrol config={config} client={client} state={state} refresh={refresh} />
+              </section>
+            )}
             <section>
               <h2>What everyone sees</h2>
               {state.raises.length === 0 && <ClosedCard state={state} />}
@@ -90,6 +106,7 @@ function Page({ config }: { config: Config }) {
             </section>
           </div>
         )}
+        {!config.relayerUrl && <About />}
       </main>
     </>
   );
@@ -201,7 +218,7 @@ function Enrol({ config, client, state, refresh }: Props) {
     try {
       const wallet = await signer(config, demo?.founderKeys[8]);
       const account = wallet.account!;
-      const { pairs } = (await (await fetch("/list.json", { cache: "no-store" })).json()) as {
+      const { pairs } = (await (await fetch(`${BASE}list.json`, { cache: "no-store" })).json()) as {
         pairs: [Address, Address][];
       };
       const mine = (token || pairs.find(([c]) => c.toLowerCase() === account.address.toLowerCase())?.[1]) as Address;
