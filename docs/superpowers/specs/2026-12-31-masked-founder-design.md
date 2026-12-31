@@ -34,9 +34,12 @@ the shared wallet, no paid service. Deadline 2027-01-15 23:59 UTC.
 
 ## Rules
 
-**Enrol** `enrol(commitment, token, listProof)`: the caller is the creator in a listed (creator, token) pair, the token
-passes the test, and the caller is not already enrolled. The registry is the Semaphore group's only admin; old roots
-are rejected at once (`merkleTreeDuration = 0`).
+**Enrol** `enrol(token, listProof, own)`: the caller is the creator in a listed (creator, token) pair, the token passes
+the test, and the caller is not already enrolled. `own` is a Semaphore proof of membership of the one-member group
+whose root is the new commitment, with the caller's address as message and its own scope, so a copied commitment is
+useless to anyone else. A creator address keeps its first commitment for good: removing itself and enrolling again never
+buys a second record. The registry is the Semaphore group's only admin; old roots are rejected at once
+(`merkleTreeDuration = 0`).
 
 **Old-token test:** listed on a DEX (status 4), or still on the curve with `reserve >= minReserve`. `minReserve` is set
 at deploy: the largest number for "graduated only", a small number for the demo.
@@ -63,13 +66,13 @@ After a launch, anyone can free it once `probation` has passed and the pool hold
 | Seed floor this implies | 2.5 tBNB, not 1.25: Flap requires $1,500 and testnet prices BNB at $600 | measured on a fork |
 | Upgradeable Launchers | No; `upgradeVaultImplementation` reverts | Flap base allows it |
 | Who publishes the list | One publisher address; anyone can rebuild and compare | brief |
-| Founder identity secret | Derived from a signature by the creator wallet, so nothing to back up | derived |
+| Founder identity secret | Derived from a signature by the creator wallet, so nothing to back up. Cost: whoever later holds that key can find the founder's raises | derived; **open** |
 | Demo parameters | `minReserve` 0.0005 tBNB, probation 1 hour, `minPoolBnb` 1 tBNB | derived; **open** |
 | Members array on-chain | Yes, so the page needs no log indexer | derived |
 
 ## What it does not hide or prove
 
-As the brief's "Known limits", plus: the founder's payout address receives the tax in public, so moving that money back
+As the brief's "Known limits" and the README's "Privacy", plus: the founder's payout address receives the tax in public, so moving that money back
 to an old wallet undoes the privacy; and the proof page runs in the founder's browser, so whoever serves the page must
 be trusted.
 

@@ -122,10 +122,26 @@ contract FounderTest is Test {
         }
     }
 
+    /// The mock verifier accepts any points, so only the public inputs matter here.
+    function _own(uint256 commitment, address who) internal view returns (ISemaphore.SemaphoreProof memory p) {
+        p.merkleTreeDepth = 16;
+        p.merkleTreeRoot = commitment;
+        p.message = uint256(uint160(who));
+        p.scope = registry.ENROL_SCOPE();
+    }
+
+    function _tryEnrol(address who, uint256 commitment, address token, bytes32[] memory path, bytes4 reason) internal {
+        ISemaphore.SemaphoreProof memory own = _own(commitment, who);
+        vm.expectRevert(reason);
+        vm.prank(who);
+        registry.enrol(token, path, own);
+    }
+
     function _enrol(uint256 i) internal {
         bytes32[] memory path = _path(i);
+        ISemaphore.SemaphoreProof memory own = _own(1000 + i, founders[i]);
         vm.prank(founders[i]);
-        registry.enrol(1000 + i, tokens[i], path);
+        registry.enrol(tokens[i], path, own);
     }
 
     // ── Launch helpers ───────────────────────────────────────────────────────
@@ -191,30 +207,50 @@ contract FounderTest is Test {
     }
 
     function test_enrolRejectsUnlistedPair() public {
-        bytes32[] memory path = _path(8);
-        vm.expectRevert(FounderRegistry.NotListed.selector);
-        vm.prank(alice);
-        registry.enrol(9, tokens[8], path);
+        _tryEnrol(alice, 9, tokens[8], _path(8), FounderRegistry.NotListed.selector);
         // A listed founder cannot borrow someone else's token.
-        path = _path(0);
-        vm.expectRevert(FounderRegistry.NotListed.selector);
-        vm.prank(founders[8]);
-        registry.enrol(9, tokens[0], path);
+        _tryEnrol(founders[8], 9, tokens[0], _path(0), FounderRegistry.NotListed.selector);
     }
 
     function test_enrolRejectsFailingToken() public {
         curve.set(tokens[8], 1, 0.0004 ether);
         bytes32[] memory path = _path(8);
+        ISemaphore.SemaphoreProof memory own = _own(9, founders[8]);
         vm.expectRevert(abi.encodeWithSelector(FounderRegistry.TokenFailsTest.selector, tokens[8]));
         vm.prank(founders[8]);
-        registry.enrol(9, tokens[8], path);
+        registry.enrol(tokens[8], path, own);
     }
 
     function test_enrolOncePerCreator() public {
-        bytes32[] memory path = _path(0);
-        vm.expectRevert(FounderRegistry.AlreadyEnrolled.selector);
-        vm.prank(founders[0]);
-        registry.enrol(9, tokens[0], path);
+        _tryEnrol(founders[0], 9, tokens[0], _path(0), FounderRegistry.AlreadyEnrolled.selector);
+    }
+
+    function test_enrolNeedsTheSecretProvedForThisCaller() public {
+        bytes32[] memory path = _path(8);
+        // Someone else's proof, a launch-scoped proof, and a proof the verifier refuses.
+        ISemaphore.SemaphoreProof memory own = _own(9, alice);
+        vm.expectRevert(FounderRegistry.InvalidProof.selector);
+        vm.prank(founders[8]);
+        registry.enrol(tokens[8], path, own);
+
+        own = _own(9, founders[8]);
+        own.scope = registry.SCOPE();
+        vm.expectRevert(FounderRegistry.InvalidProof.selector);
+        vm.prank(founders[8]);
+        registry.enrol(tokens[8], path, own);
+
+        verifier.setOk(false);
+        _tryEnrol(founders[8], 9, tokens[8], path, FounderRegistry.InvalidProof.selector);
+    }
+
+    /// Removing yourself and enrolling again must not buy a second record while a raise is live.
+    function test_leavingAndRejoiningKeepsTheSameIdentity() public {
+        curve.set(tokens[2], 1, 0);
+        registry.remove(1002, _siblings(2));
+        curve.set(tokens[2], 1, 1 ether);
+        _tryEnrol(founders[2], 4242, tokens[2], _path(2), FounderRegistry.IdentityIsPermanent.selector);
+        _enrol(2);
+        assertEq(registry.commitmentOf(founders[2]), 1002);
     }
 
     function test_passes() public {

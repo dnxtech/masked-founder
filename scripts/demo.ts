@@ -30,7 +30,7 @@ const relayer = await startRelayer({
   publicClient: fork.publicClient, actor: relayerActor, factory: world.factory, port: await freePort(), origins,
 });
 
-writeFileSync(listFile, JSON.stringify({ pairs: world.pairs }));
+writeFileSync(listFile, JSON.stringify(world.list));
 writeFileSync(demoFile, JSON.stringify({
   simulation: true,
   rpcUrl: fork.url,

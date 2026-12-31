@@ -47,6 +47,14 @@ interface ICurveCreate {
     function newTokenV6(NewTokenV6Params calldata params) external payable returns (address token);
 }
 
+interface ITaxToken {
+    function taxProcessor() external view returns (address);
+}
+
+interface ITaxProcessor {
+    function marketAddress() external view returns (address);
+}
+
 /// @notice The contracts against Flap's live BSC testnet Portals, on a local fork. Nothing is sent to the chain.
 ///         The Groth16 verifier is mocked here; `scripts/e2e.ts` runs the same path with real proofs.
 contract ForkTest is Test {
@@ -148,8 +156,13 @@ contract ForkTest is Test {
                 path[d] = layers[d][index ^ 1];
                 index /= 2;
             }
+            ISemaphore.SemaphoreProof memory own;
+            own.merkleTreeDepth = 16;
+            own.merkleTreeRoot = 1000 + i;
+            own.message = uint256(uint160(founders[i]));
+            own.scope = registry.ENROL_SCOPE();
             vm.prank(founders[i]);
-            registry.enrol(1000 + i, tokens[i], path);
+            registry.enrol(tokens[i], path, own);
         }
 
         LaunchConfig memory c = LaunchConfig({
@@ -184,6 +197,11 @@ contract ForkTest is Test {
         console2.log("launch gas", gasBefore - gasleft());
 
         assertEq(uint16(uint160(l.token())), 0x7777);
+        assertEq(
+            ITaxProcessor(ITaxToken(l.token()).taxProcessor()).marketAddress(),
+            payout,
+            "the tax goes to the wallet the proof named"
+        );
         assertGe(IERC20(WBNB).balanceOf(l.pool()), 2.6 ether - 0.05 ether, "pool holds the raise");
         vm.prank(backer);
         l.claim();

@@ -4,8 +4,8 @@ import { isAddress, parseEther, toHex, type Address, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { POOL_PORTAL, POOL_TAX_TOKEN_IMPL, mineSalt } from "../../lib/flap.ts";
 import {
-  factoryAbi, identityFromSignature, identityMessage, launcherAbi, listProof, proveFounder, registryAbi, toJson,
-  type LaunchConfig,
+  identityFromSignature, identityMessage, launchMessage, launcherAbi, listProof, proveFounder, proveOwnership,
+  registryAbi, toJson, type LaunchConfig,
 } from "../../lib/protocol.ts";
 import { bnb, loadConfig, readState, reader, short, signer, type Config, type Raise, type State } from "./chain.ts";
 import "./style.css";
@@ -19,6 +19,11 @@ const REASONS: Record<string, string> = {
   NotListed: "This wallet and token are not in the published list.",
   TokenFailsTest: "That token does not pass the founder test.",
   AlreadyEnrolled: "This wallet is already enrolled.",
+  IdentityIsPermanent: "This wallet enrolled before with a different secret, and only that one can return.",
+  SaleClosed: "The raise has closed.",
+  SaleOpen: "The raise is still open.",
+  NothingToTake: "There is nothing to take.",
+  RecordStillHeld: "The record stays held until probation passes with BNB still in the pool.",
 };
 const message = (error: unknown) => {
   const text = error instanceof Error ? ((error as any).shortMessage ?? error.message) : String(error);
@@ -72,13 +77,16 @@ function Page({ config }: { config: Config }) {
         {state && (
           <div className="columns">
             <section className="private">
-              <h2>Your side <span>stays in this browser</span></h2>
+              <h2>Your side <span>your secret stays in this browser</span></h2>
               <Prove config={config} client={client} state={state} refresh={refresh} />
               <Enrol config={config} client={client} state={state} refresh={refresh} />
             </section>
             <section>
               <h2>What everyone sees</h2>
-              <Card config={config} client={client} state={state} refresh={refresh} />
+              {state.raises.length === 0 && <ClosedCard state={state} />}
+              {state.raises.map((raise) => (
+                <Card key={raise.launcher} config={config} client={client} raise={raise} now={state.now} refresh={refresh} />
+              ))}
             </section>
           </div>
         )}
@@ -121,11 +129,12 @@ function Prove({ config, client, state, refresh }: Props) {
         payout: payout as Address,
       };
       const registry = { address: config.registry, abi: registryAbi } as const;
-      const [leaves, scope, signed] = await Promise.all([
+      const [leaves, scope] = await Promise.all([
         client.readContract({ ...registry, functionName: "allLeaves" }),
         client.readContract({ ...registry, functionName: "SCOPE" }),
-        client.readContract({ address: config.factory, abi: factoryAbi, functionName: "messageFor", args: [launch] }),
       ]);
+      // Computed here, so the RPC does not learn the new wallet before the raise is public.
+      const signed = launchMessage(97, config.factory, launch);
       const proof = await proveFounder(identity, leaves, signed, scope, ZK);
       setBusy("Asking the relayer to open the raise…");
       const response = await fetch(`${config.relayerUrl}/open`, {
@@ -172,7 +181,7 @@ function Prove({ config, client, state, refresh }: Props) {
         </label>
       </div>
       <button className="primary" onClick={prove} disabled={!!busy}>
-        {busy || (state.raise ? "Try to open another raise" : "Prove my record")}
+        {busy || (state.raises.length ? "Try to open another raise" : "Prove my record")}
       </button>
       {result && <p className={result.ok ? "good" : "error"} role="status">{result.text}</p>}
     </div>
@@ -199,9 +208,13 @@ function Enrol({ config, client, state, refresh }: Props) {
       const identity = identityFromSignature(
         await wallet.signMessage({ account, message: identityMessage(config.registry, 97) }),
       );
+      const scope = await client.readContract({
+        address: config.registry, abi: registryAbi, functionName: "ENROL_SCOPE",
+      });
+      const own = await proveOwnership(identity, account.address, scope, ZK);
       const hash = await wallet.writeContract({
         account, address: config.registry, abi: registryAbi, functionName: "enrol",
-        args: [identity.commitment, mine, listProof(pairs, account.address, mine)],
+        args: [mine, listProof(pairs, account.address, mine), own],
       });
       const receipt = await client.waitForTransactionReceipt({ hash });
       if (receipt.status !== "success") throw new Error("enrolment reverted");
@@ -231,54 +244,74 @@ function Enrol({ config, client, state, refresh }: Props) {
   );
 }
 
-function Card({ config, client, state, refresh }: Props) {
-  const { raise, active, needed } = state;
-  const founders = raise ? raise.crowd : state.founders;
+function Founders({ founders }: { founders: State["founders"] }) {
   return (
-    <div className={`card ${raise ? "open" : ""}`}>
-      <div className="mask" aria-hidden="true">{raise ? "✓" : "?"}</div>
-      {raise ? (
-        <>
-          <h3>{raise.name} <span>${raise.symbol}</span></h3>
-          <p className="claim">
-            Enrolled by the creator of one of these {founders.length} tokens. <strong>Nobody can tell which.</strong>
-          </p>
-        </>
-      ) : (
-        <>
-          <h3>Unknown founder</h3>
-          <p className="claim">Raise closed.</p>
-        </>
-      )}
-      <ul className="founders">
-        {founders.map((f) => (
-          <li key={f.token} title={f.token}>
-            {f.tokenName} <code>{short(f.token)}</code>
-          </li>
-        ))}
-      </ul>
-      {!raise && active < needed && <p className="error">{needed} enrolled founders are needed; there are {active}.</p>}
-      {raise && <RaisePanel config={config} client={client} raise={raise} refresh={refresh} />}
+    <ul className="founders">
+      {founders.map((f) => (
+        <li key={f.token} title={f.token}>
+          {f.tokenName} <code>{short(f.token)}</code>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ClosedCard({ state }: { state: State }) {
+  const { founders, active, needed } = state;
+  return (
+    <div className="card">
+      <div className="mask" aria-hidden="true">?</div>
+      <h3>Unknown founder</h3>
+      <p className="claim">Raise closed.</p>
+      <Founders founders={founders} />
+      {active < needed && <p className="error">{needed} enrolled founders are needed; there are {active}.</p>}
     </div>
   );
 }
 
-function RaisePanel({ config, client, raise, refresh }: Omit<Props, "state"> & { raise: Raise }) {
+interface CardProps extends Omit<Props, "state"> {
+  raise: Raise;
+  now: bigint;
+}
+
+function Card(props: CardProps) {
+  const { raise } = props;
+  return (
+    <div className="card open">
+      <div className="mask" aria-hidden="true">✓</div>
+      <h3>{raise.name} <span>${raise.symbol}</span></h3>
+      {raise.crowd ? (
+        <>
+          <p className="claim">
+            Enrolled by the creator of one of these {raise.crowd.length} tokens. <strong>Nobody can tell which.</strong>
+          </p>
+          <Founders founders={raise.crowd} />
+        </>
+      ) : (
+        <p className="error">The founder list for this raise could not be rebuilt from the chain.</p>
+      )}
+      <RaisePanel {...props} />
+    </div>
+  );
+}
+
+function RaisePanel({ config, client, raise, now, refresh }: CardProps) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
-  const [claimed, setClaimed] = useState<Address | null>(null);
 
-  async function act(functionName: "contribute" | "claim", value?: bigint) {
+  async function act(functionName: "contribute" | "claim" | "refund" | "freeRecord", value?: bigint) {
     setBusy(true);
     setNote("");
     try {
       const wallet = await signer(config, config.demo?.backerKey as Hex | undefined);
-      const hash = await wallet.writeContract({
+      // Simulated first, so a refusal shows the contract's own reason.
+      const { request } = await client.simulateContract({
         account: wallet.account!, address: raise.launcher, abi: launcherAbi, functionName, value,
       } as any);
+      const hash = await wallet.writeContract({ ...(request as any), account: wallet.account! });
       const receipt = await client.waitForTransactionReceipt({ hash });
       if (receipt.status !== "success") throw new Error(`${functionName} reverted`);
-      if (functionName === "claim") setClaimed(raise.launcher);
+      setNote(functionName === "claim" ? "Claimed." : "");
       await refresh();
     } catch (error) {
       setNote(message(error));
@@ -287,36 +320,48 @@ function RaisePanel({ config, client, raise, refresh }: Omit<Props, "state"> & {
     }
   }
 
+  const launched = raise.launchedAt > 0n;
+  const missed = !launched && now >= raise.deadline;
+  const canFree = !raise.recordFreed && (missed || (launched && now >= raise.launchedAt + raise.probation));
   const left = raise.target - raise.raised;
   const step = left < parseEther("1.3") ? left : parseEther("1.3");
   return (
     <div className="raise">
-      <progress value={Number((raise.raised * 1000n) / raise.target)} max={1000} />
+      {!missed && <progress value={launched ? 1000 : Number((raise.raised * 1000n) / raise.target)} max={1000} />}
       <p>
-        {bnb(raise.raised)} of {bnb(raise.target)}
+        {launched ? `${bnb(raise.target)} raised` : `${bnb(raise.raised)} of ${bnb(raise.target)}`}
       </p>
-      {raise.launched ? (
+      {launched ? (
         <>
           <p className="good">Launched on Flap. Token <code>{short(raise.token)}</code>, pool open.</p>
-          <button onClick={() => act("claim")} disabled={busy || claimed === raise.launcher}>
-            {claimed === raise.launcher ? "Claimed" : config.demo ? "Claim as demo backer" : "Claim my tokens"}
+          <button onClick={() => act("claim")} disabled={busy}>
+            {config.demo ? "Claim as demo backer" : "Claim my tokens"}
           </button>
+        </>
+      ) : missed ? (
+        <>
+          <p>The target was missed. Backers can take their BNB back.</p>
+          <button onClick={() => act("refund")} disabled={busy}>Refund my contribution</button>
         </>
       ) : (
         <button className="primary" onClick={() => act("contribute", step)} disabled={busy}>
           {busy ? "Sending…" : `Back with ${bnb(step)}`}
         </button>
       )}
-      {note && <p className="error">{note}</p>}
+      {canFree && <button onClick={() => act("freeRecord")} disabled={busy}>Free the founder's record</button>}
+      {note && <p className={note === "Claimed." ? "good" : "error"} role="status">{note}</p>}
       <dl>
         <dt>Opened by</dt>
-        <dd>the relayer <code>{short(config.relayer)}</code></dd>
+        <dd>a transaction the new wallet did not send</dd>
         <dt>Tax goes to</dt>
         <dd><code>{short(raise.payout)}</code>, the new wallet named in the proof</dd>
         <dt>Founder record</dt>
-        <dd><code>{short(toHex(raise.nullifier, { size: 32 }))}</code>, one live launch at a time</dd>
+        <dd>
+          <code>{short(toHex(raise.nullifier, { size: 32 }))}</code>,{" "}
+          {raise.recordFreed ? "freed" : "one live launch at a time"}
+        </dd>
         <dt>Which old wallet</dt>
-        <dd>not recorded anywhere</dd>
+        <dd>not on the chain. Whoever gets that wallet's key or signature could work it out.</dd>
       </dl>
     </div>
   );

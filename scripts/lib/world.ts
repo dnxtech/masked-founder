@@ -1,12 +1,19 @@
 // Deploys the project and creates its demo founders. Used on a fork by the end-to-end run and the demo, and by the
 // live-proof script. The demo founders are throwaway wallets of this project, not real projects.
+import { fileURLToPath } from "node:url";
 import { parseEventLogs, parseEther, type Address, type PublicClient } from "viem";
 import { CURVE_PORTAL, CURVE_TAX_TOKEN_IMPL, WBNB, curveAbi, curveTokenParams, mineSalt } from "../../lib/flap.ts";
 import {
-  identityFromSignature, identityMessage, listProof, listTree, registryAbi,
+  identityFromSignature, identityMessage, listProof, proveOwnership, registryAbi,
 } from "../../lib/protocol.ts";
 import { deploy, type Actor } from "./fork.ts";
-import { creatorPairs } from "./list.ts";
+import { buildList } from "./list.ts";
+
+/** The vendored proving files. */
+export const ZK = {
+  wasm: fileURLToPath(new URL("../../web/public/zk/semaphore-16.wasm", import.meta.url)),
+  zkey: fileURLToPath(new URL("../../web/public/zk/semaphore-16.zkey", import.meta.url)),
+};
 
 export const PARAMS = {
   /** Demo bar for the old-token test; production would accept only tokens listed on a DEX. */
@@ -62,13 +69,17 @@ export async function createPastToken(ctx: Ctx, creator: Actor, name: string) {
   return { token, block: receipt.blockNumber };
 }
 
-/** Rebuild the list from the logs of these blocks, as any third party could, and publish its root. */
+/**
+ * Rebuild the list from the logs of these blocks, as any third party could, and publish its root. The block range goes
+ * into the on-chain URI: without it nobody could rebuild the same list.
+ */
 export async function publishList(ctx: Ctx, publisher: Actor, registry: Address, from: bigint, uri: string) {
-  const pairs = await creatorPairs(ctx.publicClient, from, await ctx.publicClient.getBlockNumber());
+  const list = await buildList(ctx.publicClient, from, await ctx.publicClient.getBlockNumber());
   await confirm(ctx, await publisher.wallet.writeContract({
-    address: registry, abi: registryAbi, functionName: "publishList", args: [listTree(pairs).root as `0x${string}`, uri],
+    address: registry, abi: registryAbi, functionName: "publishList",
+    args: [list.root as `0x${string}`, `${uri}#blocks=${list.fromBlock}-${list.toBlock}`],
   }));
-  return pairs;
+  return list;
 }
 
 export async function founderIdentity(founder: Actor, registry: Address) {
@@ -79,9 +90,13 @@ export async function enrol(
   ctx: Ctx, founder: Actor, registry: Address, token: Address, pairs: [Address, Address][],
 ) {
   const identity = await founderIdentity(founder, registry);
+  const enrolScope = await ctx.publicClient.readContract({
+    address: registry, abi: registryAbi, functionName: "ENROL_SCOPE",
+  });
+  const own = await proveOwnership(identity, founder.account.address, enrolScope, ZK);
   await confirm(ctx, await founder.wallet.writeContract({
     address: registry, abi: registryAbi, functionName: "enrol",
-    args: [identity.commitment, token, listProof(pairs, founder.account.address, token)],
+    args: [token, listProof(pairs, founder.account.address, token), own],
   }));
   return identity;
 }
@@ -98,7 +113,8 @@ export async function seed(ctx: Ctx, deployer: Actor, founders: Actor[], enrolCo
     tokens.push(past.token);
     if (i === 0) firstBlock = past.block;
   }
-  const pairs = await publishList(ctx, deployer, contracts.registry, firstBlock, listUri);
+  const list = await publishList(ctx, deployer, contracts.registry, firstBlock, listUri);
+  const { pairs } = list;
   for (let i = 0; i < enrolCount; i++) await enrol(ctx, founders[i], contracts.registry, tokens[i], pairs);
-  return { ...contracts, tokens, pairs, firstBlock };
+  return { ...contracts, tokens, pairs, list, firstBlock };
 }

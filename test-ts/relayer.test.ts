@@ -32,7 +32,10 @@ test("the project's page is allowed", async () => {
 
 test("malformed and oversized requests are refused", async () => {
   assert.equal((await post("not json")).status, 400);
-  assert.equal((await post("x".repeat(20_000))).status, 400);
+  // Valid JSON, so only the size limit can be what refuses it.
+  const oversized = await post(JSON.stringify({ config: {}, padding: "x".repeat(20_000) }));
+  assert.equal(oversized.status, 400);
+  assert.equal(((await oversized.json()) as { error: string }).error, "request too large");
   assert.equal((await post(JSON.stringify({ config: {}, proof: {} }))).status, 400);
 });
 

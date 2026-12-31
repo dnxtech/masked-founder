@@ -12,7 +12,8 @@ old wallet hands copy-traders, old holders and critics the link to everything it
 
 ## What this does
 
-1. **Enrol, in public, once.** The creator of a Flap token that passes a test joins the "proven founders" group.
+1. **Enrol, in public, once.** The creator of a Flap token that passes a test joins the "proven founders" group, with
+   a proof that they hold the secret being enrolled. Each creator address is tied to that one secret for good.
 2. **Prove, in private.** The browser builds a zero-knowledge proof of membership
    ([Semaphore v4](https://semaphore.pse.dev)). A relayer submits it, so the new wallet needs no gas and no funding
    transaction.
@@ -42,9 +43,11 @@ try to open a second raise, then back the first one until it launches. Ctrl-C st
 
 | Claim | Checked by | Flap | ZK verifier |
 |---|---|---|---|
-| Rules: enrol, remove, open, raise, refund, claim, free | `test/Founder.t.sol` (24) | mocks | mock |
+| Rules: enrol, remove, open, raise, refund, claim, free | `test/Founder.t.sol` (26) | mocks | mock |
 | Works on Flap's Portals: enrol from curve tokens, open, launch a pool | `test/Fork.t.sol` | real, forked | mock |
-| Full path with real proofs; old and new wallet never linked | `scripts/e2e.ts` | real, forked | real |
+| Full path with real proofs; copied, tampered and invented-crowd proofs refused | `scripts/e2e.ts` | real, forked | real |
+| The raise transaction carries no enrolled wallet, token or commitment | `scripts/e2e.ts` | real, forked | real |
+| The relayer refuses other origins and oversized requests | `test-ts/relayer.test.ts` | none | none |
 | The page, in a browser | driven by hand on `npm run demo` | real, forked | real |
 | Anything on a public chain | **not done** | | |
 
@@ -56,6 +59,9 @@ try to open a second raise, then back the first one until it launches. Ctrl-C st
 
 **What weakens it, and you should know before relying on it:**
 
+- **Your old wallet can unmask you later.** The founder secret is a signature from that wallet. Whoever gets the key or
+  the signature (sold, stolen, seized, phished) can compute your record id and find every raise you ever opened here.
+
 - **The crowd is only the enrolled founders.** Eight is the minimum. A raise records its crowd when it opens.
 - **A crowd can be faked.** Someone who enrols seven wallets of their own knows the eighth founder. The old-token test
   only puts a price on this.
@@ -64,8 +70,10 @@ try to open a second raise, then back the first one until it launches. Ctrl-C st
 - **Timing.** Enrol long before you launch; enrolling and then launching points at you.
 - **Moving the tax back** from the new wallet to an old one undoes everything.
 - **The relayer and the RPC see your network address.** This project does nothing about that.
-- **The page holds your secret.** The founder secret comes from a wallet signature over a fixed message. Any site that
-  gets that signature can launch as you, and whoever serves the page must be trusted.
+- **The page holds your secret.** Any site that gets the signature can also launch as you, and whoever serves the page
+  must be trusted.
+- **A dishonest RPC** could serve a shortened founder list and, if it also sees your proof, narrow down who you are. The
+  page refuses fewer than 8 and computes the launch message itself; it cannot check the list against a second source.
 
 ## What it does not prove
 
@@ -75,12 +83,16 @@ or lent; one person with two wallets has two records; other launch factories are
 ## Trust
 
 - **The founder list.** Flap records a token's creator only in events, so one publisher posts a Merkle root of
-  (creator, token) pairs. Anyone can rebuild it: `node scripts/list.ts --from <block> --to <block>`. A dishonest
-  publisher could add fake pairs.
+  (creator, token) pairs. The block range is in the on-chain `listUri`, so anyone can rebuild it and compare:
+  `node scripts/list.ts --from <block> --to <block>`. A dishonest publisher could add fake pairs.
 - **The token test** reads Flap's Portal. It passes a token listed on a DEX, or one on the bonding curve with a minimum
   reserve. The demo's minimum is deliberately tiny (0.0005 tBNB); it can be set so only DEX-listed tokens pass.
 - **The "pool still holds BNB" test** reads a balance, which can be topped up just before the call. It sets a price on
   freeing a record; it does not prove the token did well.
+- **A wallet that signs differently each time** (some MPC and smart wallets) can enrol once and never prove. The
+  secret cannot be changed for a creator address.
+- **The relayer pays the salt-lock fee** for every raise it opens and has no rate limit. One founder can open a new raise
+  each time the last one expires, at least 10 minutes apart.
 - **Griefing.** A new enrolment changes the group, so a proof made just before it must be rebuilt. Someone watching the
   pending transaction could lock the token salt first, at 0.005 tBNB a try; retry with a new salt.
 
@@ -88,7 +100,7 @@ or lent; one person with two wallets has two records; other launch factories are
 
 | | tBNB |
 |---|---|
-| A raise that can launch | at least **2.5** (Flap's $1,500 floor at testnet's $600, with half the supply for backers) |
+| A raise that can launch | at least **2.6** (the factory's minimum; Flap's own floor is 2.5 here: $1,500 at testnet's $600, with half the supply for backers) |
 | Smallest public proof: deploy, 8 founders enrol, one raise opens, no launch | about **0.018** spent, about 0.03 in the wallet |
 
 The second is `scripts/live-proof.ts`. It is a dry run unless given `--send` and a key:

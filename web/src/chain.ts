@@ -61,28 +61,34 @@ export interface Raise {
   raised: bigint;
   target: bigint;
   deadline: bigint;
-  launched: boolean;
+  launchedAt: bigint;
+  probation: bigint;
+  recordFreed: boolean;
   token: Address;
   payout: Address;
   nullifier: bigint;
-  /** The founders enrolled when this raise opened. */
-  crowd: Founder[];
+  /** The founders enrolled when this raise opened, or null if that list could not be rebuilt. */
+  crowd: Founder[] | null;
 }
 
 export interface State {
   founders: Founder[];
   active: number;
   needed: number;
-  raise: Raise | null;
+  /** The chain's clock, which the contracts go by. */
+  now: bigint;
+  /** Newest first. */
+  raises: Raise[];
 }
 
 export async function readState(client: PublicClient, config: Config): Promise<State> {
   const registry = { address: config.registry, abi: registryAbi } as const;
-  const [leaves, active, needed, launchers] = await Promise.all([
+  const [leaves, active, needed, launchers, block] = await Promise.all([
     client.readContract({ ...registry, functionName: "allLeaves" }),
     client.readContract({ ...registry, functionName: "activeMembers" }),
     client.readContract({ ...registry, functionName: "MIN_FOUNDERS" }),
     client.readContract({ address: config.factory, abi: factoryAbi, functionName: "launchers" }),
+    client.getBlock(),
   ]);
   const founders = await Promise.all(
     leaves.filter((leaf) => leaf !== 0n).map(async (leaf) => {
@@ -90,28 +96,32 @@ export async function readState(client: PublicClient, config: Config): Promise<S
       return founder(client, token);
     }),
   );
-  const last = launchers.at(-1);
-  return {
-    founders, active: Number(active), needed: Number(needed),
-    raise: last ? await readRaise(client, config, last) : null,
-  };
+  const raises = await Promise.all([...launchers].reverse().map((launcher) => readRaise(client, config, launcher)));
+  return { founders, active: Number(active), needed: Number(needed), now: block.timestamp, raises };
 }
 
 async function founder(client: PublicClient, token: Address): Promise<Founder> {
   return { token, tokenName: await client.readContract({ address: token, abi: tokenAbi, functionName: "name" }) };
 }
 
-/** Replay enrolments and removals up to the block the raise opened in. */
-async function crowdAt(client: PublicClient, config: Config, block: bigint) {
-  const logs = [];
+/** Replay enrolments and removals that came before the raise opened, to the log: a block can hold both. */
+async function crowdAt(client: PublicClient, config: Config, launcher: Address, block: bigint) {
+  const [opened] = await client.getContractEvents({
+    address: config.factory, abi: factoryAbi, eventName: "RaiseOpened", args: { launcher },
+    fromBlock: block, toBlock: block,
+  });
+  if (!opened) throw new Error("no RaiseOpened event");
+  const members = new Map<bigint, Address>();
   for (let from = BigInt(config.fromBlock); from <= block; from += 10_000n) {
     const to = from + 9_999n < block ? from + 9_999n : block;
-    logs.push(...await client.getContractEvents({ address: config.registry, abi: registryAbi, fromBlock: from, toBlock: to }));
-  }
-  const members = new Map<bigint, Address>();
-  for (const log of logs as any[]) {
-    if (log.eventName === "Enrolled") members.set(log.args.commitment, log.args.token);
-    if (log.eventName === "Removed") members.delete(log.args.commitment);
+    const logs = await client.getContractEvents({
+      address: config.registry, abi: registryAbi, fromBlock: from, toBlock: to,
+    });
+    for (const log of logs as any[]) {
+      if (log.blockNumber === block && log.logIndex > opened.logIndex) continue;
+      if (log.eventName === "Enrolled") members.set(log.args.commitment, log.args.token);
+      if (log.eventName === "Removed") members.delete(log.args.commitment);
+    }
   }
   return Promise.all([...members.values()].map((token) => founder(client, token)));
 }
@@ -119,15 +129,19 @@ async function crowdAt(client: PublicClient, config: Config, block: bigint) {
 async function readRaise(client: PublicClient, config: Config, launcher: Address): Promise<Raise> {
   const get = (functionName: any) =>
     client.readContract({ address: launcher, abi: launcherAbi, functionName }) as Promise<any>;
-  const [name, symbol, raised, target, deadline, launchedAt, token, payout, nullifier, openedBlock, size] =
-    await Promise.all([
-      "name", "symbol", "raised", "targetRaise", "saleDeadline", "launchedAt", "token", "payout", "nullifier",
-      "openedBlock", "crowd",
+  const [name, symbol, raised, target, deadline, launchedAt, probation, recordFreed, token, payout, nullifier,
+    openedBlock, size] = await Promise.all([
+      "name", "symbol", "raised", "targetRaise", "saleDeadline", "launchedAt", "probation", "recordFreed", "token",
+      "payout", "nullifier", "openedBlock", "crowd",
     ].map(get));
-  const crowd = await crowdAt(client, config, openedBlock);
-  // Never show a crowd that differs from what the contract recorded.
-  if (crowd.length !== Number(size)) throw new Error("could not rebuild this raise's founder list");
-  return { launcher, name, symbol, raised, target, deadline, launched: launchedAt > 0n, token, payout, nullifier, crowd };
+  // Never show a crowd that differs from what the contract recorded; one bad raise must not blank the page.
+  const crowd = await crowdAt(client, config, launcher, openedBlock).then(
+    (found) => (found.length === Number(size) ? found : null),
+    () => null,
+  );
+  return {
+    launcher, name, symbol, raised, target, deadline, launchedAt, probation, recordFreed, token, payout, nullifier, crowd,
+  };
 }
 
 export const short = (value: string) => `${value.slice(0, 6)}…${value.slice(-4)}`;

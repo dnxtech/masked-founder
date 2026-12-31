@@ -1,16 +1,21 @@
 // Shared by the page, the relayer and the scripts. Browser-safe: no Node imports.
 import { Group, Identity, generateProof, type SemaphoreProof } from "@semaphore-protocol/core";
 import { StandardMerkleTree } from "@openzeppelin/merkle-tree";
-import { encodeAbiParameters, parseAbi, parseAbiParameters, type Address, type Hex } from "viem";
+import { encodeAbiParameters, keccak256, parseAbi, parseAbiParameters, type Address, type Hex } from "viem";
 
 /** Matches the vendored proving files in web/public/zk. */
 export const TREE_DEPTH = 16;
+/** `FounderRegistry.MIN_FOUNDERS`. */
+export const MIN_FOUNDERS = 8;
 
-const CONFIG = "(string name, string symbol, string meta, bytes32 salt, uint256 targetRaise, uint64 saleDuration, " +
-  "uint64 openBy, address payout)";
+// One literal each: a concatenated string loses the type viem reads the ABI from.
+const CONFIG = "(string name, string symbol, string meta, bytes32 salt, uint256 targetRaise, uint64 saleDuration, uint64 openBy, address payout)";
+const PROOF = "(uint256 merkleTreeDepth, uint256 merkleTreeRoot, uint256 nullifier, uint256 message, uint256 scope, uint256[8] points)";
 
 export const registryAbi = parseAbi([
-  "function enrol(uint256 commitment, address token, bytes32[] listProof)",
+  `function enrol(address token, bytes32[] listProof, ${PROOF} own)`,
+  "function commitmentOf(address creator) view returns (uint256)",
+  "function ENROL_SCOPE() view returns (uint256)",
   "function remove(uint256 commitment, uint256[] siblings)",
   "function publishList(bytes32 root, string uri)",
   "function setFactory(address factory)",
@@ -27,6 +32,7 @@ export const registryAbi = parseAbi([
   "event Enrolled(address indexed creator, address indexed token, uint256 commitment)",
   "event Removed(address indexed creator, address indexed token, uint256 commitment)",
   "error AlreadyEnrolled()",
+  "error IdentityIsPermanent()",
   "error NotListed()",
   "error TokenFailsTest(address token)",
   "error TooFewFounders(uint256 active)",
@@ -67,6 +73,14 @@ export const launcherAbi = parseAbi([
   "function contributions(address) view returns (uint256)",
   "function claimed(address) view returns (bool)",
   "function recordFreed() view returns (bool)",
+  "function probation() view returns (uint256)",
+  "error SaleClosed()",
+  "error SaleOpen()",
+  "error BadAmount()",
+  "error NotLaunched()",
+  "error AlreadyLaunched()",
+  "error NothingToTake()",
+  "error RecordStillHeld()",
 ]);
 
 export const portalAbi = parseAbi([
@@ -90,7 +104,8 @@ export function identityMessage(registry: Address, chainId: number): string {
   return [
     "Masked Founder: create my founder secret.",
     "",
-    "Anyone holding this signature can launch as you. Sign it only on a page you trust.",
+    "Anyone holding this signature can launch as you, and can tell which raises were yours.",
+    "Sign it only on a page you trust.",
     `Registry: ${registry}`,
     `Chain: ${chainId}`,
   ].join("\n");
@@ -124,24 +139,43 @@ export async function proveFounder(
 ): Promise<SemaphoreProof> {
   const group = new Group([...leaves]);
   if (group.indexOf(identity.commitment) < 0) throw new Error("this wallet is not an enrolled founder");
+  // A dishonest RPC could serve a short list to narrow down who is proving.
+  if (leaves.filter((leaf) => leaf !== 0n).length < MIN_FOUNDERS) throw new Error("TooFewFounders");
   return generateProof(identity, group, message, scope, TREE_DEPTH, zk);
 }
 
-const LAUNCH_DATA = parseAbiParameters(
-  `${CONFIG} config, (uint256 merkleTreeDepth, uint256 merkleTreeRoot, uint256 nullifier, uint256 message, ` +
-    "uint256 scope, uint256[8] points) proof",
-);
+/** Proof, for enrolment, that `sender` holds the identity's secret: membership of the group holding only itself. */
+export async function proveOwnership(identity: Identity, sender: Address, enrolScope: bigint, zk: ZkFiles) {
+  const group = new Group([identity.commitment]);
+  return proofStruct(await generateProof(identity, group, BigInt(sender), enrolScope, TREE_DEPTH, zk));
+}
 
-/** The `data` argument of `Portal.newLauncher` for this factory. */
-export function encodeLaunch(config: LaunchConfig, proof: SemaphoreProof): Hex {
-  return encodeAbiParameters(LAUNCH_DATA, [config, {
+/** A Semaphore proof as the contracts take it. */
+export function proofStruct(proof: SemaphoreProof) {
+  return {
     merkleTreeDepth: BigInt(proof.merkleTreeDepth),
     merkleTreeRoot: BigInt(proof.merkleTreeRoot),
     nullifier: BigInt(proof.nullifier),
     message: BigInt(proof.message),
     scope: BigInt(proof.scope),
-    points: proof.points.map(BigInt) as unknown as readonly [bigint, bigint, bigint, bigint, bigint, bigint, bigint, bigint],
-  }]);
+    points: proof.points.map(BigInt) as unknown as readonly [
+      bigint, bigint, bigint, bigint, bigint, bigint, bigint, bigint,
+    ],
+  };
+}
+
+const MESSAGE = parseAbiParameters(`uint256 chainId, address factory, ${CONFIG} config`);
+
+/** `FounderLauncherFactory.messageFor`, computed here so the RPC never sees the launch before it is public. */
+export function launchMessage(chainId: number, factory: Address, config: LaunchConfig): bigint {
+  return BigInt(keccak256(encodeAbiParameters(MESSAGE, [BigInt(chainId), factory, config])));
+}
+
+const LAUNCH_DATA = parseAbiParameters(`${CONFIG} config, ${PROOF} proof`);
+
+/** The `data` argument of `Portal.newLauncher` for this factory. */
+export function encodeLaunch(config: LaunchConfig, proof: SemaphoreProof): Hex {
+  return encodeAbiParameters(LAUNCH_DATA, [config, proofStruct(proof)]);
 }
 
 /** The relayer's wire format: bigints as decimal strings. */

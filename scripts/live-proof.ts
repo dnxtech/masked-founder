@@ -5,17 +5,16 @@
 //   DEPLOYER_KEY=0x... node scripts/live-proof.ts --send    sends real testnet transactions from that key
 import { randomBytes } from "node:crypto";
 import { writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { createPublicClient, createWalletClient, formatEther, http, parseEther, toHex, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
 import { POOL_PORTAL, POOL_TAX_TOKEN_IMPL, mineSalt } from "../lib/flap.ts";
 import {
-  factoryAbi, portalAbi, proveFounder, registryAbi, type LaunchConfig,
+  launchMessage, portalAbi, proveFounder, registryAbi, type LaunchConfig,
 } from "../lib/protocol.ts";
 import { FORK_SOURCE, startFork, throwaway, type Actor } from "./lib/fork.ts";
 import { openRaise } from "./lib/relayer.ts";
-import { PARAMS, founderIdentity, seed, type Ctx } from "./lib/world.ts";
+import { PARAMS, ZK, founderIdentity, seed, type Ctx } from "./lib/world.ts";
 
 const send = process.argv.includes("--send");
 const fork = send ? undefined : await startFork();
@@ -46,8 +45,10 @@ if (send) {
 const ctx: Ctx = { publicClient, gas: 0n };
 const keys = Array.from({ length: 8 }, () => generatePrivateKey());
 if (send) {
-  // Kept so the leftover test BNB in the demo wallets is not lost. `.env*` is gitignored.
-  writeFileSync(new URL("../.env.live-proof", import.meta.url), `FOUNDER_KEYS=${keys.join(",")}\n`, { mode: 0o600 });
+  // Kept so the leftover test BNB in the demo wallets is not lost: one file per run. `.env*` is gitignored.
+  writeFileSync(new URL(`../.env.live-proof-${Date.now()}`, import.meta.url), `FOUNDER_KEYS=${keys.join(",")}\n`, {
+    mode: 0o600, flag: "wx",
+  });
 }
 const founders = keys.map(actor);
 for (const founder of founders) {
@@ -71,12 +72,9 @@ const view = { address: world.registry, abi: registryAbi } as const;
 const proof = await proveFounder(
   identity,
   await publicClient.readContract({ ...view, functionName: "allLeaves" }),
-  await publicClient.readContract({ address: world.factory, abi: factoryAbi, functionName: "messageFor", args: [config] }),
+  launchMessage(97, world.factory, config),
   await publicClient.readContract({ ...view, functionName: "SCOPE" }),
-  {
-    wasm: fileURLToPath(new URL("../web/public/zk/semaphore-16.wasm", import.meta.url)),
-    zkey: fileURLToPath(new URL("../web/public/zk/semaphore-16.zkey", import.meta.url)),
-  },
+  ZK,
 );
 const opened = await openRaise({ publicClient, actor: deployer, factory: world.factory, port: 0 }, config, proof);
 ctx.gas += opened.gasUsed;
