@@ -170,6 +170,7 @@ function Prove({ config, client, state, refresh }: Props) {
         New wallet (receives the trading tax)
         <input value={payout} onChange={(e) => setPayout(e.target.value)} spellCheck={false} placeholder="0x…" />
       </label>
+      <p className="hint">Use a wallet with no history, never funded from your old one.</p>
       <div className="row">
         <label>
           Token name
@@ -349,6 +350,10 @@ function RaisePanel({ config, client, raise, now, refresh }: CardProps) {
         </button>
       )}
       {canFree && <button onClick={() => act("freeRecord")} disabled={busy}>Free the founder's record</button>}
+      <p className="hint">
+        Founder: never send a transaction to your own raise from your old wallet. Backing it or freeing the record from
+        there points at you.
+      </p>
       {note && <p className={note === "Claimed." ? "good" : "error"} role="status">{note}</p>}
       <dl>
         <dt>Opened by</dt>

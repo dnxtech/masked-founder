@@ -48,7 +48,9 @@ try to open a second raise, then back the first one until it launches. Ctrl-C st
 | Full path with real proofs; copied, tampered and invented-crowd proofs refused | `scripts/e2e.ts` | real, forked | real |
 | The raise transaction carries no enrolled wallet, token or commitment | `scripts/e2e.ts` | real, forked | real |
 | The relayer refuses other origins and oversized requests | `test-ts/relayer.test.ts` | none | none |
-| The page, in a browser | driven by hand on `npm run demo` | real, forked | real |
+| The page, in a browser, including a phone-width light theme | driven by hand on `npm run demo` | real, forked | real |
+| Signing and sending through a browser wallet | by hand, with a stand-in for the extension (no real one tried) | real, forked | real |
+| A proof made by the production build is accepted | by hand, once | real, forked | real |
 | Anything on a public chain | **not done** | | |
 
 ## Privacy
@@ -69,6 +71,8 @@ try to open a second raise, then back the first one until it launches. Ctrl-C st
   crowds, which is smaller if anyone left in between.
 - **Timing.** Enrol long before you launch; enrolling and then launching points at you.
 - **Moving the tax back** from the new wallet to an old one undoes everything.
+- **Any transaction from your old wallet to your own raise points at you.** Backing it, or freeing its record, from the
+  wallet you enrolled with is enough, and a wallet extension may still be connected to it.
 - **The relayer and the RPC see your network address.** This project does nothing about that.
 - **The page holds your secret.** Any site that gets the signature can also launch as you, and whoever serves the page
   must be trusted.
