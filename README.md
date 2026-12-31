@@ -5,7 +5,8 @@ Launch a Flap token from a new wallet and still prove you have launched before, 
 > **Status: a simulation.** Everything runs on a local fork of BSC testnet. Flap's contracts there are the real ones;
 > the founders are our own throwaway wallets. Nothing has been sent to any chain. Unaudited, testnet only.
 
-[Watch the demo](web/public/video.mp4) (2 min 52 s, captions, no sound).
+[Site](https://dnxtech.github.io/masked-founder/) · [Demo video](https://dnxtech.github.io/masked-founder/video.mp4) (2 min 52 s,
+captions, no sound).
 
 ## The problem
 
@@ -45,7 +46,7 @@ npm run build         # the static site, in web/dist
 The built site explains the project and plays the video. If `web/public/config.json` names a testnet deployment (the
 [live proof](docs/gates/live-proof-plan.md) writes it), it also shows that deployment's raises, read from the chain with no
 server. To record the video again (macOS with Google Chrome): start the demo fresh, then
-`node scripts/record-video.mjs`.
+`node scripts/record-video.mjs`. To publish the site: `./scripts/publish-site.sh`, which pushes to the `gh-pages` branch.
 
 ## What is shown, and on what
 
@@ -135,7 +136,6 @@ Mainnet is not possible today: Flap's mainnet Portal rejects a launcher factory 
 | `contracts/flap/` | Flap's launcher base files, unchanged ([source](contracts/flap/README.md)) |
 | `lib/` | Proof, list and salt code shared by page and scripts |
 | `scripts/` | Demo, relayer, end-to-end run, list rebuild, live proof |
-| `.github/workflows/pages.yml` | Publishes the page to GitHub Pages (not yet tried) |
 | `web/` | The page; proving files from `@zk-kit/semaphore-artifacts` 4.13.0 are vendored so it loads nothing remote |
 | `docs/` | Brief, design, plan |
 

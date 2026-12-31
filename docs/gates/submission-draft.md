@@ -1,38 +1,24 @@
-# Submission pack (nothing here has been posted or submitted)
+# Submission pack (the code and site are public; nothing has been posted or submitted)
 
 HackQuest, BNB Privacy Hackathon. Closes **2027-01-15 23:59 UTC**. Every entry needs a codebase, an app website, an X
 post and a video pitch.
 
 ## Your steps, all free
 
-1. **Decide what goes public.** This repository includes working notes: `docs/idea-forge/`, `docs/resources/` (research
-   on the hackathon and other tracks), `docs/superpowers/` and `docs/gates/`. None holds a key. Remove any you would
-   rather not publish; `git rm` leaves them in the history, so for a clean history publish a fresh copy instead.
-2. **Publish the code.** Create an empty public GitHub repository, then:
+1. **Optional, about 0.02 test BNB:** the [public testnet proof](live-proof-plan.md). Do it before you post, since it
+   changes what the site shows. The video stays a simulation either way.
+2. **Optional:** upload `web/public/video.mp4` (2 min 52 s, captions, no sound) to YouTube, with a voice over if you want
+   one; the captions work as the script. The hosted file below already plays in a browser.
+3. **Post on X.**
+4. **Submit on HackQuest** with the four links, and fill in the team.
 
-   ```bash
-   git remote add origin REPOSITORY_URL
-   ```
-
-   ```bash
-   git push -u origin main
-   ```
-
-3. **Host the page.** In the repository: Settings, Pages, Source, **GitHub Actions**. Then run the `pages` workflow from
-   the Actions tab (the first push ran before Pages was on). The workflow has not been tried: there is no repository yet.
-4. **Optional, about 0.02 test BNB:** the [public testnet proof](live-proof-plan.md). Do it before you post, since it
-   changes what the page shows. The video stays a simulation either way.
-5. **Upload the video** (`web/public/video.mp4`, 2 min 52 s, captions, no sound) to YouTube or similar. Record a voice
-   over first if you want one; the captions work as the script.
-6. **Post on X**, then **submit on HackQuest** with the four links.
-
-## Links to fill in
+## Links
 
 | Field | Value |
 |---|---|
-| Codebase | TBD |
-| App website | TBD |
-| Video | TBD |
+| Codebase | https://github.com/dnxtech/masked-founder |
+| App website | https://dnxtech.github.io/masked-founder/ |
+| Video | https://dnxtech.github.io/masked-founder/video.mp4 |
 | X post | TBD |
 
 ## X post
@@ -45,7 +31,7 @@ Masked Founder: prove in zero knowledge you launched before, not which token, th
 Testnet prototype (simulation).
 <!-- /post -->
 
-Add the video or website link, and the hosts' handles if you want them.
+Add https://dnxtech.github.io/masked-founder/ (the count leaves room), and the hosts' handles if you want them.
 
 ## Form text
 
@@ -102,6 +88,6 @@ OpenZeppelin, Solady and the Semaphore proving files.
 
 ## Open decisions
 
-- Whether to enter the Flap track twice: another project in this group also claims it, and the rules read do not say.
+- Whether to enter the Flap track with a second project too: the rules read do not say if one builder may.
 - The founder secret comes from a signature by the old wallet. A passphrase instead would survive a stolen key, at the
   cost of something else to lose.

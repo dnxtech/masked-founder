@@ -82,7 +82,8 @@ me the error text, not the key.
 
 ## Afterwards
 
-1. Commit `docs/gates/live-proof.json` and `web/public/config.json`, then push so the hosted page picks it up.
+1. Commit `docs/gates/live-proof.json` and `web/public/config.json` and push. Then run `./scripts/publish-site.sh` so the
+   hosted page shows the raise.
 2. In the README, change "Anything on a public chain: **not done**" to what was done, and keep "no launch".
 3. Fill the testnet line in the [submission draft](submission-draft.md).
 
