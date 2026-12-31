@@ -284,6 +284,14 @@ contract FounderTest is Test {
         assertGt(bytes(l.description()).length, 0);
     }
 
+    function test_crowdIsFixedWhenTheRaiseOpens() public {
+        FounderLauncher l = _opened(77);
+        _enrol(8);
+        assertEq(l.crowd(), 8);
+        assertEq(registry.activeMembers(), 9);
+        assertEq(l.openedBlock(), block.number);
+    }
+
     function test_openRejectsAnyChangedField() public {
         LaunchConfig memory c = _config();
         ISemaphore.SemaphoreProof memory p = _proof(c, 1);
@@ -389,14 +397,24 @@ contract FounderTest is Test {
         FounderLauncher l = _opened(1);
         vm.expectRevert(FounderLauncher.BadAmount.selector);
         l.contribute{value: 0}();
-        vm.deal(alice, 3 ether);
-        vm.expectRevert(FounderLauncher.BadAmount.selector);
-        vm.prank(alice);
-        l.contribute{value: 3 ether}();
+        vm.deal(alice, 1 ether);
         vm.warp(block.timestamp + 1 days);
         vm.expectRevert(FounderLauncher.SaleClosed.selector);
         vm.prank(alice);
         l.contribute{value: 1 ether}();
+    }
+
+    function test_overshootIsReturnedAndStillLaunches() public {
+        FounderLauncher l = _opened(1);
+        _put(l, bob, 1); // dust sent ahead of the last backer
+        _put(l, alice, 3 ether);
+        assertGt(l.launchedAt(), 0);
+        assertEq(l.contributions(alice), 2.6 ether - 1);
+        assertEq(alice.balance, 0.4 ether + 1);
+
+        vm.expectRevert(FounderLauncher.BadAmount.selector);
+        vm.prank(bob);
+        l.contribute{value: 0}();
     }
 
     function test_missedTargetRefundsOnceEvenIfReentered() public {

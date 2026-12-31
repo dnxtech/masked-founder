@@ -40,6 +40,11 @@ contract FounderLauncher is LauncherBase, IStrategy {
     /// @notice The record this raise holds. It links two launches by one founder, never to a wallet.
     uint256 public immutable nullifier;
     address public immutable payout;
+    /// @notice How many founders were enrolled when this raise opened: the crowd its founder hides in. Later
+    ///         enrolments do not widen it.
+    uint256 public immutable crowd;
+    /// @notice The block the raise opened in, so anyone can rebuild that crowd from the registry's events.
+    uint256 public immutable openedBlock;
     uint256 public immutable targetRaise;
     uint256 public immutable saleDeadline;
     bytes32 public immutable launchSalt;
@@ -82,6 +87,7 @@ contract FounderLauncher is LauncherBase, IStrategy {
         address wbnb;
         FounderRegistry registry;
         uint256 nullifier;
+        uint256 crowd;
         uint256 probation;
         uint256 minPoolBnb;
     }
@@ -93,6 +99,8 @@ contract FounderLauncher is LauncherBase, IStrategy {
         wbnb = s.wbnb;
         registry = s.registry;
         nullifier = s.nullifier;
+        crowd = s.crowd;
+        openedBlock = block.number;
         probation = s.probation;
         minPoolBnb = s.minPoolBnb;
         payout = c.payout;
@@ -126,17 +134,24 @@ contract FounderLauncher is LauncherBase, IStrategy {
     // Raise
     // ─────────────────────────────────────────────────────────────────────────
 
-    /// @notice Add BNB. The call that reaches the target also launches.
+    /// @notice Add BNB. The call that reaches the target also launches. Anything above the target is returned, so a
+    ///         dust contribution sent first cannot make the last backer's transaction fail.
     function contribute() external payable {
         if (launching) revert LaunchInProgress();
         if (block.timestamp >= saleDeadline) revert SaleClosed();
-        if (msg.value == 0 || raised + msg.value > targetRaise) revert BadAmount();
+        uint256 amount = targetRaise - raised;
+        if (msg.value < amount) amount = msg.value;
+        if (amount == 0) revert BadAmount();
 
-        raised += msg.value;
-        contributions[msg.sender] += msg.value;
-        emit Contributed(msg.sender, msg.value);
+        raised += amount;
+        contributions[msg.sender] += amount;
+        emit Contributed(msg.sender, amount);
 
         if (raised == targetRaise) _launch();
+        if (msg.value > amount) {
+            (bool ok,) = msg.sender.call{value: msg.value - amount}("");
+            if (!ok) revert TransferFailed();
+        }
     }
 
     /// @notice Take back a contribution after a missed target.

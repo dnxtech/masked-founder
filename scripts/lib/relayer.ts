@@ -15,8 +15,8 @@ export interface RelayerOptions {
   actor: Actor;
   factory: Address;
   port: number;
-  /** The page's origin, for CORS. */
-  origin?: string;
+  /** Origins the page may be served from. A browser request from any other is refused. */
+  origins?: string[];
 }
 
 export function parseRequest(body: string): { config: LaunchConfig; proof: SemaphoreProof } {
@@ -61,10 +61,12 @@ export async function startRelayer(options: RelayerOptions) {
   // One send at a time, so two requests never race for a nonce.
   let queue: Promise<unknown> = Promise.resolve();
 
+  const allowed = new Set(options.origins);
   const reply = (res: ServerResponse, status: number, body: unknown) => {
+    const origin = res.req.headers.origin;
     res.writeHead(status, {
       "content-type": "application/json",
-      "access-control-allow-origin": options.origin ?? "null",
+      ...(origin && allowed.has(origin) ? { "access-control-allow-origin": origin } : {}),
       "access-control-allow-headers": "content-type",
     });
     res.end(toJson(body));
@@ -80,6 +82,8 @@ export async function startRelayer(options: RelayerOptions) {
   };
 
   const server = createServer(async (req, res) => {
+    // Scripts send no Origin; a browser always does, so another website cannot spend the relayer's money.
+    if (req.headers.origin && !allowed.has(req.headers.origin)) return reply(res, 403, { error: "origin not allowed" });
     if (req.method === "OPTIONS") return reply(res, 204, {});
     if (req.method !== "POST" || req.url !== "/open") return reply(res, 404, { error: "not found" });
     try {

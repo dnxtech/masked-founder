@@ -62,6 +62,7 @@ contract FounderLauncherFactory is LauncherFactoryBase {
                     wbnb: wbnb,
                     registry: registry,
                     nullifier: proof.nullifier,
+                    crowd: registry.activeMembers(),
                     probation: probation,
                     minPoolBnb: minPoolBnb
                 }),

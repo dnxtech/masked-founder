@@ -1,0 +1,255 @@
+:root {
+  --bg: #f6f5f1;
+  --surface: #ffffff;
+  --ink: #17181c;
+  --muted: #5f636d;
+  --line: #dedbd2;
+  --accent: #1d4ed8;
+  --good: #146c43;
+  --good-bg: #e7f4ec;
+  --bad: #b42318;
+  --warn-bg: #fdf0c8;
+  color-scheme: light dark;
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111215;
+    --surface: #1a1c21;
+    --ink: #ecedf0;
+    --muted: #a2a6b0;
+    --line: #2f323a;
+    --accent: #8ab0ff;
+    --good: #6fd39b;
+    --good-bg: #16291f;
+    --bad: #ff8b80;
+    --warn-bg: #3a3012;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.banner {
+  background: var(--warn-bg);
+  padding: 0.5rem 1rem;
+  text-align: center;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+main {
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+h1 {
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+header p {
+  margin: 0.25rem 0 1.5rem;
+  color: var(--muted);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: 1.5rem;
+  align-items: start;
+}
+
+h2 {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+h2 span {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+}
+
+.panel,
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 1.25rem;
+  margin-bottom: 1rem;
+}
+
+.private .panel {
+  border-style: dashed;
+}
+
+.panel h3,
+.card h3 {
+  margin: 0 0 0.75rem;
+}
+
+.card {
+  text-align: center;
+}
+
+.card.open {
+  border: 2px solid var(--good);
+  background: linear-gradient(var(--good-bg), var(--surface) 45%);
+}
+
+.card h3 {
+  margin-bottom: 0.25rem;
+  font-size: 1.5rem;
+}
+
+.card h3 span {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.mask {
+  width: 4rem;
+  height: 4rem;
+  margin: 0 auto 0.75rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 2rem;
+  font-weight: 700;
+  background: var(--line);
+}
+
+.open .mask {
+  background: var(--good);
+  color: var(--surface);
+}
+
+.claim {
+  font-size: 1.1rem;
+  margin: 0 0 1rem;
+}
+
+.founders {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.4rem;
+}
+
+.founders li {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.35rem;
+  font-size: 0.85rem;
+}
+
+.founders code {
+  display: block;
+  color: var(--muted);
+}
+
+code {
+  font: 0.85em ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+label {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-bottom: 0.75rem;
+}
+
+input,
+select {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 0.25rem;
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 0.75rem;
+}
+
+button {
+  width: 100%;
+  padding: 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--surface);
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+
+progress {
+  width: 100%;
+  accent-color: var(--good);
+}
+
+.good {
+  color: var(--good);
+}
+
+.error {
+  color: var(--bad);
+  overflow-wrap: anywhere;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem 1rem;
+  text-align: left;
+  font-size: 0.875rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.75rem;
+}
+
+dt {
+  color: var(--muted);
+}
+
+dd {
+  margin: 0;
+}
