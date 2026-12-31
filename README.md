@@ -101,9 +101,10 @@ or lent; one person with two wallets has two records; other launch factories are
 | | tBNB |
 |---|---|
 | A raise that can launch | at least **2.6** (the factory's minimum; Flap's own floor is 2.5 here: $1,500 at testnet's $600, with half the supply for backers) |
-| Smallest public proof: deploy, 8 founders enrol, one raise opens, no launch | about **0.018** spent, about 0.03 in the wallet |
+| Smallest public proof: deploy, 8 founders enrol, one raise opens, no launch | about **0.018** spent; the wallet must hold 0.0203 to start |
 
-The second is `scripts/live-proof.ts`. It is a dry run unless given `--send` and a key:
+The second is `scripts/live-proof.ts` ([runbook](docs/gates/live-proof-plan.md)). It is a dry run unless given `--send` and
+a key:
 
 ```bash
 node scripts/live-proof.ts

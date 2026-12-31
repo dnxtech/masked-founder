@@ -25,7 +25,7 @@ deployed contracts. Label every screenshot and video as a simulation.
 - [ ] Public repository (TBD-post-build: URL)
 - [ ] Demo video (TBD-post-build: URL)
 - [ ] X post if the track asks for one (TBD-post-build: URL)
-- [ ] Testnet deployment, if about 0.03 tBNB is available (TBD-post-build: addresses and tx)
+- [ ] Testnet proof: follow [the runbook](live-proof-plan.md), 0.05 tBNB (TBD-post-build: addresses and tx)
 - [ ] Decision: whether to enter Flap twice (another project in this group also claims the Flap track)
 
 **Demo script (about 2 minutes, on `npm run demo`):**
