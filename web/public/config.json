@@ -1,0 +1,8 @@
+{
+  "rpcUrl": "https://bsc-testnet-rpc.publicnode.com",
+  "relayerUrl": "",
+  "registry": "0x3266635b8ab10f065a0a8cc80d229ce2d77aee4f",
+  "factory": "0xaf1762861e7cc68c4b356168675359b40b418bf6",
+  "relayer": "0x8d7FD024eD320122fB0d08112D8bE691adBcDAC2",
+  "fromBlock": "152044806"
+}

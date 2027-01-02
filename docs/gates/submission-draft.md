@@ -5,8 +5,7 @@ post and a video pitch.
 
 ## Your steps, all free
 
-1. **Optional, about 0.02 test BNB:** the [public testnet proof](live-proof-plan.md). Do it before you post, since it
-   changes what the site shows. The video stays a simulation either way.
+1. **Done 2027-01-02:** the public testnet proof ([raise transaction](https://testnet.bscscan.com/tx/0xd56144530a34b912f95db55b828a4376bf2d998b9e252cf4125a383c212a9360)). The video is still a simulation.
 2. **Optional:** upload `web/public/video.mp4` (2 min 52 s, captions, no sound) to YouTube, with a voice over if you want
    one; the captions work as the script. The hosted file below already plays in a browser.
 3. **Post on X.**
@@ -28,7 +27,7 @@ Launching your next token? A new wallet looks like a rug. Your old one exposes y
 
 Masked Founder: prove in zero knowledge you launched before, not which token, then open a Flap Pool Launch from a fresh wallet.
 
-Testnet prototype (simulation).
+Testnet demo, our own founders.
 <!-- /post -->
 
 Add https://dnxtech.github.io/masked-founder/ (the count leaves room), and the hosts' handles if you want them.
@@ -70,9 +69,10 @@ rebuild from Flap's `TokenCreated` events with `node scripts/list.ts`.
 **Tests:** 26 contract tests, one test against Flap's deployed Portals on a testnet fork, 4 relayer tests and an
 end-to-end run with real proofs.
 
-**Status and limits:** A simulation on a local fork of BSC testnet; nothing has been sent to a public chain. A launch
-needs 2.6 tBNB and has only run on the fork. The demo's eight founders are our own test wallets. Unaudited. Flap's
-mainnet Portal rejects a factory it has not enabled.
+**Status and limits:** One raise opened by proof is on BSC testnet (https://testnet.bscscan.com/tx/0xd56144530a34b912f95db55b828a4376bf2d998b9e252cf4125a383c212a9360); nothing has been launched. A launch
+needs 2.6 tBNB and has only run on a local fork. The eight founders are our own test wallets, funded by the wallet that
+also sent the raise. Unaudited. Flap's mainnet Portal rejects a factory it has not enabled.
+Contracts: registry 0x3266635b8ab10f065a0a8cc80d229ce2d77aee4f, factory 0xaf1762861e7cc68c4b356168675359b40b418bf6.
 
 **Misuse risks:** A dishonest founder can use a clean-looking record while hiding what they did with earlier tokens; one
 person with many wallets can enrol many records; a dishonest list publisher could add fake pairs, which anyone rebuilding

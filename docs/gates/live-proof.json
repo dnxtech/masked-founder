@@ -1,0 +1,55 @@
+{
+  "onPublicChain": true,
+  "chainId": 97,
+  "at": "2027-01-02T09:35:32.601Z",
+  "contracts": {
+    "semaphore": "0xd1090d87efc6a791a4f1f39918e0ab0542f79333",
+    "registry": "0x3266635b8ab10f065a0a8cc80d229ce2d77aee4f",
+    "factory": "0xaf1762861e7cc68c4b356168675359b40b418bf6"
+  },
+  "list": {
+    "fromBlock": "152044885",
+    "toBlock": "152044991",
+    "root": "0xfd54b60c937bcce09690778b6ec3e432f910b6a59f536c4906c443f0674c4e4f"
+  },
+  "demoFounders": [
+    {
+      "address": "0x8C808940cf0De70cB508Bd6b204e07495e26c3ab",
+      "token": "0x555b0cCb93225E794C5a3Ccd861a8A8214397777"
+    },
+    {
+      "address": "0x30E9945662a5F1F9528F3A8342c694B8dbEA0c47",
+      "token": "0x3dB0f0Bf0A803A63CF48cD0B666C1b02760C7777"
+    },
+    {
+      "address": "0x5430283D05c4BCf2E9Be91fa3c22A041d9457e10",
+      "token": "0xf999d3262d39b846c1E724B3e5B8E5b3F3A07777"
+    },
+    {
+      "address": "0xd336Bf3aB1bd992D31EF79b31181d7079fC7624E",
+      "token": "0x379379Fbd1f7C8D978A9cFE7fdad616B1B967777"
+    },
+    {
+      "address": "0x9eA490F3d411aD42832f480E85Ddd0AD52AFd13C",
+      "token": "0xb1001fe4a951a5b00F59b31113163839B8C87777"
+    },
+    {
+      "address": "0xA7E1a4066F9eCBdA6f7b02C7C40145791a624265",
+      "token": "0xf86c2A8ea8e10A9668197B30AEf5f3eb92257777"
+    },
+    {
+      "address": "0x2020be371Be7973357cE473ccdC2272c38C8F0bd",
+      "token": "0x41baD2D71076D674641D241BbAF4E593f2A87777"
+    },
+    {
+      "address": "0x8462CD58750654b08A91382C1a74722566b20bb3",
+      "token": "0xe8c325a5DB893A05296b45CDDc0A0b195bac7777"
+    }
+  ],
+  "raise": {
+    "launcher": "0xA2c0432De72371090a3cFB40B80b4b18A07CA5dB",
+    "tx": "0xd56144530a34b912f95db55b828a4376bf2d998b9e252cf4125a383c212a9360",
+    "payout": "0xc22C4Ee450213432372231c9b0A3b63CD90a5b11"
+  },
+  "explorer": "https://testnet.bscscan.com/tx/0xd56144530a34b912f95db55b828a4376bf2d998b9e252cf4125a383c212a9360"
+}

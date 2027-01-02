@@ -2,8 +2,10 @@
 
 Launch a Flap token from a new wallet and still prove you have launched before, without saying which token was yours.
 
-> **Status: a simulation.** Everything runs on a local fork of BSC testnet. Flap's contracts there are the real ones;
-> the founders are our own throwaway wallets. Nothing has been sent to any chain. Unaudited, testnet only.
+> **Status: testnet prototype.** A raise opened by a zero-knowledge proof is on BSC testnet
+> ([transaction](https://testnet.bscscan.com/tx/0xd56144530a34b912f95db55b828a4376bf2d998b9e252cf4125a383c212a9360), [record](docs/gates/live-proof.json)). Nothing has been launched. The eight founders are our
+> own throwaway wallets, and the one wallet that funded them also sent the raise. A full launch, the tests and the video
+> ran on a local fork of BSC testnet with Flap's real contracts. Unaudited, testnet only.
 
 [Site](https://dnxtech.github.io/masked-founder/) · [Demo video](https://dnxtech.github.io/masked-founder/video.mp4) (2 min 52 s,
 captions, no sound).
@@ -61,7 +63,7 @@ server. To record the video again (macOS with Google Chrome): start the demo fre
 | Signing and sending through a browser wallet | by hand, with a stand-in for the extension (no real one tried) | real, forked | real |
 | A proof made by the production build is accepted | by hand, once | real, forked | real |
 | The hosted page: landing without a deployment, and read-only with one | by hand, once | real, forked | none |
-| Anything on a public chain | **not done** | | |
+| On the public chain: deploy, 8 enrolments, one raise opened by proof, no launch | `scripts/live-proof.ts --send` | real, public | real |
 
 ## Privacy
 
